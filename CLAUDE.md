@@ -5,53 +5,41 @@
 
 使用者熟悉 ASME 管件標準與配管實務。**用繁體中文溝通**，配管術語可以直接用（BOP、PI、5D、LR 彎頭、偏心異徑管頂平…），不用解釋。
 
+開始工作前先讀 `docs/TODO.md` 的「目前狀態」；使用者點名待辦時再讀該項。
+
 **所有參數、常數、推導公式都整理在 [`design-parameters.md`](design-parameters.md)**（repo 根目錄）。查數值看那份；改了程式裡的常數或公式，同一次修改要更新那份文件。
 
 ---
 
-## 1. 檔案與部署
+## 1. 檔案地圖（依任務只讀相關檔案；表上沒有的通常不用動，新增／搬移檔案時同步更新）
 
-### 現況：靜態網站（GitHub Pages）
-```
-index.html          頁面骨架 + 小型 importmap（指向 vendor/）
-css/style.css       樣式
-favicon.svg         瀏覽器頁籤圖示
-js/<區段>.js         pipeSpec / route / layout / layouts / plan / styles / solid / singleLine / equipment / info / main / gallery（見第 2 節）
-styles.html         樣式庫頁面（挑選樣式、俯視圖預覽，套用後以 ?style=<id> 開 3D 頁）；css/gallery.css
-vendor/             three.js r169 與 addons、lil-gui（版本鎖定，不用 CDN）
-tools/smoke-test.js 冒煙測試
-.nojekyll           讓 Pages 不經 Jekyll 處理
-```
-- **必須經 http(s) 開啟**（ES module 不支援 `file://`）。本機：`python3 -m http.server` 或 `PumpPiping.bat`；線上：GitHub Pages（Settings → Pages → 從分支根目錄部署）。**不再提供雙擊離線的單檔版**（使用者已決定）。
-- `vendor/` 內是從原單檔 importmap 解碼出來的原樣檔案，**不要手改**。
-- 各 `js/*.js` 之間用 ES module `import/export`；依賴方向是 pipeSpec → route → layout → layouts → plan → solid → singleLine/equipment → info → main，**不要讓前面的模組 import 後面的**（避免循環）。
+| 路徑 | 用途／什麼任務才讀 | 行數 |
+|---|---|---|
+| `docs/TODO.md` | 目前狀態與待辦；每次 commit 同步更新 | ~45 |
+| `docs/notes.md` | AutoCAD 匯出、RouteBuilder 要點；只在動這兩塊時讀 | ~20 |
+| `design-parameters.md` | 所有參數／常數／公式；查數值或改規則時讀對應章節 | 200 |
+| `js/pipeSpec.js` | 尺寸表與 `spec`/`elbowR`/`fiveD`/`npsLabel`、過濾器表；改尺寸時 | 150 |
+| `js/route.js` | `PipeLine`、`RouteBuilder`（烏龜排管）；加新構件時 | 360 |
+| `js/layout.js` | `DEFAULTS`、`pumpGeom`、`buildLayoutEndTop`（端吸規則）、`postSupports`；改端吸規則 | 720，先 grep 區段標記 |
+| `js/layouts.js` | `buildLayout` 分派、`buildLayoutTopTop`（頂吸頂吐規則，暫定）；改頂吸規則 | 270 |
+| `js/plan.js` | 平面圖圖元 `buildPlanDrawing`/`planSvg`/`planBox`（AutoCAD、預覽、樣式庫共用） | 390 |
+| `js/styles.js` | 樣式庫的樣式清單；新增樣式只改這裡 | 30 |
+| `js/gallery.js`、`styles.html`、`css/gallery.css` | 樣式庫頁面 | 114/37/86 |
+| `js/solid.js` / `singleLine.js` / `equipment.js` / `info.js` | 3D 實體／單線圖／泵與儲槽／點選資訊與 MTO；只改顯示時讀 | 460/230/130/120 |
+| `js/main.js` | 場景、`rebuild()`、佔用空間框、面板、hover 尺寸、lil-gui；先 grep `// ------` 區段標記再 offset/limit | 1340 |
+| `index.html`、`css/style.css` | 3D 頁骨架與樣式 | 117/638 |
+| `tools/smoke-test.js` | 冒煙測試（見第 5 節） | 70 |
+| `PUMPPIPE.lsp`、`Start-PumpBridge.ps1`、`PumpPiping.bat` | AutoCAD 端；只在改圖元格式時讀 | 293/442/8 |
+| `vendor/` | three.js r169、lil-gui 原樣檔，**不要讀、不要改** | — |
+
+- **必須經 http(s) 開啟**（ES module 不支援 `file://`）。本機：`python3 -m http.server` 或 `PumpPiping.bat`；線上：GitHub Pages（從分支根目錄部署，`.nojekyll`）。**不再提供雙擊離線的單檔版**（使用者已決定）。
+- 依賴方向 pipeSpec → route → layout → layouts → plan → solid → singleLine/equipment → info → main，**不要讓前面的模組 import 後面的**（避免循環）。
 - 公開 repo：**不可 commit 公司標準圖、專案資料或任何工作檔**。
-
-### AutoCAD
-- 頁面在 `127.0.0.1`／`localhost`（由 `PumpPiping.bat` 提供）時，「送到 AutoCAD」照舊 `POST /draw`；橋接服務現在也會提供 `js/`、`css/`、`vendor/` 靜態檔。
-- 在 GitHub Pages（https）上，瀏覽器會擋 https → 本機位址，所以改為「**下載圖元檔**」`pumppipe_plan.txt`，在 AutoCAD 載入 `PUMPPIPE.lsp` 後輸入 `PP_FILE` 選檔即可。檔案格式與橋接服務寫的資料檔相同（`planToDataText` ＝ PowerShell 的 `ConvertTo-DataLines`，格式見 `PUMPPIPE.lsp` 檔頭）。**改圖元格式時，JS（`planToDataText`、`planSvg`）、PowerShell、LSP 三邊要一起改**。
-- `PumpPiping.bat`、`Start-PumpBridge.ps1`、`PUMPPIPE.lsp` 在 repo 根目錄。靜態檔服務的 PowerShell 修改尚未在 Windows 上實測。
-
----
+- AutoCAD 細節見 `docs/notes.md`；**改圖元格式時，JS、PowerShell、LSP 三邊要一起改**。
 
 ## 2. 程式架構
 
-區段以 `// ════` 分隔線 + 名稱標示，每個區段對應一個 `js/<區段>.js`（`main` 區段為 `js/main.js`）：
-
-| 區段 | 內容 |
-|---|---|
-| `pipeSpec` | 尺寸表與尺寸函式：`spec(nps)`、`elbowR`、`fiveD`、`npsLabel`、過濾器表 |
-| `route` | `PipeLine`（一條管線 = 依序的 `pieces`）與 `RouteBuilder`（烏龜繪圖式排管） |
-| `layout` | `DEFAULTS`、`pumpGeom`、`buildLayoutEndTop(params)`（端吸頂吐）—— 端吸配管規則在這裡 |
-| `layouts` | `buildLayout(params)` 依 `pumpType` 分派；`buildLayoutTopTop`（頂吸頂吐）的配管規則在這裡 |
-| `plan` | `buildPlanDrawing(layout, box)`、`planSvg`、`planBox`：平面圖圖元（AutoCAD、預覽、樣式庫俯視圖共用） |
-| `styles` | 樣式庫的樣式清單（一組套在 `DEFAULTS` 上的參數） |
-| `solid` | `Solid` 類別、`buildSolids`：3D 實體、螺栓 InstancedMesh、銲道環、閥門操作空間 |
-| `singleLine` | `buildSingleLine`：ISO 風格單線圖，符號是繞管軸轉的看板（`updateBillboards`） |
-| `equipment` | 泵、馬達、底座、基礎、儲槽 |
-| `info` | `pieceName`/`pieceSize`/`describe`（點選資訊）、`buildMTO` |
-| `gallery` | 樣式庫頁面（`styles.html`）：每個樣式 `buildLayout` → `buildPlanDrawing` → SVG |
-| `main` | 場景、描邊 `OutlineRenderer`、`rebuild()`、最小佔用空間框、量測、平面圖 → AutoCAD、面板、淨距警告、hover 尺寸、lil-gui 參數 |
+區段以 `// ════` 分隔線 + 名稱標示，每個區段對應一個 `js/<區段>.js`。
 
 ### 資料流（核心設計，必須維持）
 ```
@@ -65,11 +53,7 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
 - `rebuild()` 會整個重建場景；參數變動走 `scheduleRebuild()`（同一幀合併）。改管徑類參數走 `onSizeChange()`（先把泵間距重設為新的 `Smin`）。
 - 平面圖 SVG 預覽與送到 AutoCAD 的是**同一份** `cadPlan`。圖元格式（L/P/C/A/T/D）與圖層 `PP_*` 定義在 `buildPlanDrawing` 上方的註解。
 
-### RouteBuilder 要點
-- piece 共通欄位：`kind`（pipe/flange/elbow/tee/reducer/valve/tstrainer/strainer/olet/gauge/cap）、`nps`、`pts`（Vector3 點）、`dir`、`conn`（`fl` 法蘭面／`bw` 對焊）、`zone`（`pump` 算進佔用空間／`ext` 外部管段）。
-- `flex()` = 長度未定的直管，由下一個座標條件（`turn`/`tee`/`endAt`/`tStrainerTurn`）決定長度，之後的構件整批平移。**同一段只能有一個 flex**。
-- 法蘭自動補：對焊件接法蘭件之間自動插焊頸法蘭（`atFace` 追蹤游標是否在法蘭面上）。新構件要正確呼叫 `_weldEnd()` / `_flangeFace()`。
-- 空間不足（構件重疊）由 `_resolve` 發出 warning，不要吞掉。
+RouteBuilder 要點見 `docs/notes.md`（`flex()` 同一段只能有一個；新構件要正確呼叫 `_weldEnd()`/`_flangeFace()`；空間不足由 `_resolve` 發 warning，不要吞掉）。
 
 ### 座標與單位
 - 單位一律 **mm**；管徑用英吋 NPS（`0.75, 1, 1.5, 2, …, 12`），顯示用 `npsLabel()`。
@@ -111,38 +95,49 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
 
 ---
 
-## 5. 驗證
-
-沒有測試框架。改完至少做：
-
-1. **無 console 錯誤**：頁面能載入、`window.__pump.layout` 存在。
-2. **參數矩陣無 warning**：端吸 CL150/300 × 水平/垂直吸入 × T/Y/籃式 × 吐出 4"/6"/8"/12"（48 組）＋頂吸頂吐 CL150/300 × T/Y/籃式 × 吐出 4"/6"/8"/12"（24 組，共 72 組），每組 `pumpSpacing` 設 0 讓它自動回到 `Smin`，`layout.warnings` 應全為空。
-3. 動到幾何時，截圖等角／平面視角目視檢查；動到 AutoCAD 匯出時檢查 SVG 預覽。
-
-環境裡有 Playwright 時用 `tools/smoke-test.js`（自己起 http 伺服器，不需另外啟動）：
+## 5. 驗證（優先用指令；截圖目視只在改到畫面時才做）
 
 ```bash
-node tools/smoke-test.js
-# 輸出 {"errs":[],"cases":72,"warn":[],...} 且 exit code 0 才算通過
+node tools/smoke-test.js   # 通過 = exit 0 且輸出 {"errs":[],"cases":72,"warn":[],...}
 ```
+- 檢查項：無 console 錯誤、72 組矩陣（端吸 48 ＋ 頂吸頂吐 24，`pumpSpacing` 設 0 回到 `Smin`）`layout.warnings` 全空、AutoCAD 圖元檔格式、樣式庫每個樣式有預覽且無 warning、`?style=` 套用。
+- 沒有 Node/Playwright 時，請使用者用 http 開頁面，在 DevTools console 跑同樣的迴圈。動到幾何時才截圖等角／平面視角。
 
-它也會檢查「下載圖元檔」的格式、樣式庫頁面（每個樣式都有預覽、無 warning）與 `?style=` 套用。新增樣式時，在 `js/styles.js` 加一筆即可。沒有 Node/Playwright 時，請使用者用 http 開啟頁面，在 DevTools console 跑同樣的迴圈。
+## 6. 常見任務怎麼改
+- **新增樣式**：`js/styles.js` 加一筆（參數套在 `DEFAULTS` 上）。驗證 smoke test（樣式庫 bad 為空）。
+- **新增 GUI 參數**：`DEFAULTS` → `main.js` lil-gui 對應資料夾 → 選 `scheduleRebuild` 或 `onSizeChange` → 更新 `design-parameters.md` 第 1 節。
+- **改配管規則**：端吸改 `layout.js`、頂吸改 `layouts.js`；註解標依據圖號；先說明影響範圍（配置、管徑）；跑 smoke test。
+- **新增泵型式**：`pumpGeom`（layout.js）加分支 → `layouts.js` 分派與排管 → `equipment.js` 外形 → `plan.js` 泵外形與標題 → `main.js` 面板／hover 尺寸 → smoke test 矩陣。
 
----
+## 7. 架構決策（不要改回去；要推翻先提【先討論】）
+- 實體／單線／MTO／平面圖全由同一份 `pieces` 產生 — 避免各視圖不一致 — 不要在顯示層另外算幾何。
+- 靜態網站、不用 CDN、不提供離線單檔 — 使用者已決定 — 不要加建置工具或 CDN。
+- 端吸與頂吸各有獨立的 `buildLayout*`，共用 `pumpGeom`／`postSupports` — 兩者規則差異大 — 不要在端吸函式裡塞 `if (頂吸)` 分支。
+- 樣式庫用同一套 `buildLayout` + `plan.js` 畫俯視圖 — 預覽與 3D 一致 — 不要另寫預覽幾何。
 
-## 6. 工作方式提醒
+## 8. 容易踩的雷
+- `main.js` `rebuild()` — `pumpSpacing < Smin` 時自動拉回並重排一次 — 不是 bug，不要移除。
+- `layouts.js` `TT_FOUNDATION_GAP` — 頂吸專用估計值 — 不要改用 `NEIGHBOR_GAP`（使用者確認、量的是彎頭支撐）。
+- `plan.js` `buildPlanDrawing(layout, box)` — `box` 由 `main.js` `computeFootprint` 傳入，樣式庫用簡化的 `planBox` — 兩者不同是刻意的。
+- 頂吸時 `sucLayout='vertical'` 被忽略並寫 note — 不是 bug。
 
+## 9. 工作方式
+- **省 token**：先 Grep 再 Read，大檔用 offset/limit；Edit 後不用重讀；長輸出用 `head`/`tail` 限制；回覆不貼整段程式碼或 diff，說明改了哪個檔案、函式、為什麼；只有大範圍搜尋且只需結論時才用 subagent。
 - 公司規定工作檔不可上傳給 AI 服務：**標準圖、審查意見原檔不會提供**，規則以使用者口述 + 程式註解為準；不確定時問，不要猜。
-- 會改變排管結果的修改（規則、尺寸表、最小值算法），先用一兩句話說明影響範圍（哪些配置、哪些管徑）再動手。
-- 單純的 UI／顯示修改可以直接做。
+- 使用者訊息常分「待處理事項」（直接改）與「待討論事項」（只分析、給建議，不改程式）。需求不明確或會改變排管結果時先問再改，並先用一兩句說明影響範圍；單純 UI／顯示修改可直接做。
 
-- ## Git 規則
-1. 回覆聊天室用繁體中文；commit 訊息用英文。
-2. 每完成一個獨立的修改就 commit。commit 訊息第一行簡述改了什麼，需要時空一行補充原因。
-3. 需要了解過去的修改時，用 `git log` 查詢。
+## 10. Git 規則
+- 不直接在 `main` 上 commit；在開發分支工作。PR 合併後，新工作先從最新 `main` 開新分支。
+- 回覆聊天室用繁體中文；**commit 訊息用英文**，每完成一個獨立修改就 commit，第一行簡述，需要時空一行補充原因。
+- push 並開 PR，**只開 PR，不要合併**（除非使用者要求）。查歷史用 `git log`／`git log -p -- <檔案>`，不要在文件裡記歷史。
 
-## Commit 後的回報規則
-每次 commit 並 push 後，回覆必須包含以下三段：
-1. **已改善項目／問題**：這次 commit 完成了什麼。
-2. **尚待改善項目／問題、已知問題**：還沒做完的、發現但未處理的問題、已知限制。
-3. **建議改善方向或功能**：之後可以考慮的改進或新功能。
+## 11. TODO 維護（`docs/TODO.md`）
+- 每次 commit 一併更新：做完的刪掉、新發現的加進去、不適用的刪掉或改寫，並更新「目前狀態」。只記目前狀態，不寫完成紀錄；每項一行為主。
+- 使用者說「做待辦 N」時以該檔編號為準；整理時可重新編號。
+
+## 12. Commit 後的回報規則
+回覆含三段，內容與 `docs/TODO.md` 一致；第 2、3 段只寫有變動的項目，沒變動寫「其餘見 TODO #編號」：
+1. **已改善項目／問題**　2. **尚待改善項目／問題、已知問題**　3. **建議改善方向或功能**
+
+## 13. CLAUDE.md 自身維護
+超過約 150 行時，把只有特定任務才用的內容移到 `docs/`，留一行指引；文件與程式不一致時以程式為準並順手修正。不要用 `@路徑` 引用文件（會每次載入）。
