@@ -14,8 +14,7 @@
 4. 【使用者】Windows 實測 `Start-PumpBridge.ps1` 的靜態檔服務與「送到 AutoCAD」（頂吸頂吐的平面圖也要試一次）。
 5. 【直接做】樣式庫預覽範圍框（`plan.js` `planBox`）與 3D 頁虛線框一致：把三通外延 500 mm 納入；改完比對 `index.html?style=…` 平面圖尺寸。
 
-6. 【先討論】旋轉視角自訂軸心：目前 `OrbitControls` 軸心＝視角切換時設定的 `controls.target`。方案：(a) 點選構件後以「以此為軸心」（右鍵選單／快捷鍵 F）；(b) 雙擊模型表面設軸心；(c) 以游標下方點為縮放／旋轉中心（`zoomToCursor`）。請使用者選方案。
-7. 【先討論】匯出目前模型 MTO 到 Excel（固定格式）：需使用者提供欄位／表頭／版面格式（品名、尺寸、數量、材質、備註…），再決定用純前端產 `.xlsx`（無 CDN 的限制下需自帶 vendor 檔或寫最小 xlsx 打包）或先出 CSV。資料來源 `info.js` `buildMTO`。
+6. 【先討論】匯出目前模型 MTO 到 Excel（固定格式）：需使用者提供欄位／表頭／版面格式（品名、尺寸、數量、材質、備註…），再決定用純前端產 `.xlsx`（無 CDN 的限制下需自帶 vendor 檔或寫最小 xlsx 打包）或先出 CSV。資料來源 `info.js` `buildMTO`。
 
 ## 已知問題／限制
 - 頂吸頂吐：泵外形（管口中心距、泵殼厚、管口高）為估算，非廠商資料；`sucLayout='vertical'` 會被忽略並寫 note。

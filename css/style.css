@@ -200,6 +200,8 @@
         white-space: nowrap;
       }
 
+      .pivotbtn { margin-top: 8px; }
+
       .linkbtn:hover {
         background: var(--btn-hover);
       }
