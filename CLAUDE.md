@@ -15,7 +15,7 @@
 
 | 路徑 | 用途／什麼任務才讀 | 行數 |
 |---|---|---|
-| `docs/TODO.md` | 目前狀態與待辦；每次 commit 同步更新 | ~45 |
+| `docs/TODO.md` | 目前狀態與待辦；每次 commit 同步更新 | ~35 |
 | `docs/notes.md` | AutoCAD 匯出、RouteBuilder 要點；只在動這兩塊時讀 | ~20 |
 | `design-parameters.md` | 所有參數／常數／公式；查數值或改規則時讀對應章節 | 200 |
 | `js/pipeSpec.js` | 尺寸表與 `spec`/`elbowR`/`fiveD`/`npsLabel`、過濾器表；改尺寸時 | 150 |

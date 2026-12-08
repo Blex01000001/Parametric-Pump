@@ -56,6 +56,10 @@ const server = http.createServer((req, res) => {
   await gp.goto(url.replace('index.html', 'styles.html'));
   await gp.waitForSelector('.card svg', { timeout: 30000 });
   out.gallery = await gp.evaluate(() => ({ cards: document.querySelectorAll('.card').length, svgs: document.querySelectorAll('.card svg').length, bad: window.__styles.items.filter((i) => i.layout.warnings.length).map((i) => i.s.id) }));
+  await gp.click('[data-s="Y"]');
+  out.galleryY = await gp.evaluate(() => document.querySelectorAll('.card').length);
+  if (out.galleryY !== 3) errs.push('樣式庫過濾器篩選異常：Y 型應 3 張，實得 ' + out.galleryY);
+  await gp.click('[data-s="all"]');
   if (out.gallery.bad.length || !out.gallery.cards || out.gallery.cards !== out.gallery.svgs) errs.push('樣式庫預覽不完整：' + JSON.stringify(out.gallery));
   const sp = await browser.newPage();
   sp.on('pageerror', (e) => errs.push('style param: ' + String(e)));

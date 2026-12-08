@@ -44,7 +44,8 @@
 
       #viewport {
         position: fixed;
-        inset: 0;
+        /* 工具列固定在最上方、不浮在模型上：畫布從工具列下緣開始（--topbar-bottom 由 JS 依實際高度設定） */
+        inset: var(--topbar-bottom, 56px) 0 0 0;
       }
 
       #viewport canvas {
@@ -108,19 +109,17 @@
       /* ---------- 上方工具列 ---------- */
       .topbar {
         position: fixed;
-        top: 12px;
-        left: 12px;
-        right: 12px;
+        top: 0;
+        left: 0;
+        right: 0;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 10px 18px;
-        padding: 8px 12px;
+        padding: 8px 14px;
         background: var(--panel);
-        border: 1px solid var(--panel-border);
-        border-radius: 10px;
-        box-shadow: var(--shadow);
-        backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--panel-border);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
         z-index: 5;
       }
 
@@ -201,6 +200,8 @@
         white-space: nowrap;
       }
 
+      .pivotbtn { margin-top: 8px; }
+
       .linkbtn:hover {
         background: var(--btn-hover);
       }
@@ -208,10 +209,10 @@
       /* ---------- 右側參數面板 ---------- */
       #gui {
         position: fixed;
-        top: 76px;
+        top: calc(var(--topbar-bottom, 56px) + 10px);
         right: 12px;
         z-index: 4;
-        max-height: calc(100vh - 100px);
+        max-height: calc(100vh - var(--topbar-bottom, 56px) - 24px);
         overflow: auto;
         border-radius: 8px;
         box-shadow: var(--shadow);
@@ -601,12 +602,6 @@
       }
 
       @media (max-width: 760px) {
-        .topbar {
-          left: 8px;
-          right: 8px;
-          top: 8px;
-        }
-
         .brand .sub,
         .group .label,
         .hint {
@@ -627,9 +622,9 @@
         .side {
           left: 8px;
           bottom: auto;
-          top: 128px;
+          top: calc(var(--topbar-bottom, 56px) + 8px);
           width: min(260px, calc(100vw - 16px));
-          max-height: calc(100vh - 140px);
+          max-height: calc(100vh - var(--topbar-bottom, 56px) - 20px);
         }
 
         #mto {

@@ -35,18 +35,21 @@ const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const fmt = (v) => Math.round(v).toLocaleString('en-US');
 
 let filter = 'all';
+let strFilter = 'all'; // 過濾器型式篩選（與泵型式篩選可同時使用）
 let selected = STYLES.some((s) => s.id === store.get()) ? store.get() : STYLES[0].id;
 
 function renderFilter() {
-  const opts = [['all', '全部'], ...Object.entries(PUMP_TYPES).map(([k, v]) => [k, v.name])];
-  filterEl.innerHTML = opts
-    .map(([k, label]) => `<button class="chip" role="tab" data-f="${k}" aria-selected="${filter === k}">${label}</button>`)
-    .join('');
+  const chips = (attr, cur, opts) =>
+    opts.map(([k, label]) => `<button class="chip" role="tab" ${attr}="${k}" aria-selected="${cur === k}">${label}</button>`).join('');
+  filterEl.innerHTML =
+    `<span class="flabel">泵型式</span>${chips('data-f', filter, [['all', '全部'], ...Object.entries(PUMP_TYPES).map(([k, v]) => [k, v.name])])}` +
+    `<span class="flabel">過濾器</span>${chips('data-s', strFilter, [['all', '全部'], ...Object.entries(STRAINER_NAMES)])}`;
 }
 
 function renderGrid() {
-  const shown = items.filter((it) => filter === 'all' || it.s.pump === filter);
+  const shown = items.filter((it) => (filter === 'all' || it.s.pump === filter) && (strFilter === 'all' || it.p.strainerType === strFilter));
   if (!shown.some((it) => it.s.id === selected) && shown.length) selected = shown[0].s.id;
+  if (!shown.length) { gridEl.innerHTML = '<p class="empty">沒有符合條件的樣式</p>'; return; }
   gridEl.innerHTML = shown
     .map(({ s, layout, svg }) => {
       const bad = layout.warnings.length;
@@ -88,9 +91,9 @@ function renderDetail() {
 }
 
 filterEl.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-f]');
+  const b = e.target.closest('[data-f],[data-s]');
   if (!b) return;
-  filter = b.dataset.f;
+  if (b.dataset.f) filter = b.dataset.f; else strFilter = b.dataset.s;
   renderFilter();
   renderGrid();
   renderDetail();

@@ -555,6 +555,8 @@ export function modelSphere() {
 }
 
 export function setView(name, animate = true) {
+  pivotTween = null;
+  pivotMarker.visible = false;
   const s = modelSphere();
   const dir = (name === 'fit' ? camera.position.clone().sub(controls.target) : VIEWS[name].clone()).normalize();
   const aspect = container.clientHeight > 0 ? container.clientWidth / container.clientHeight : 16 / 9;
@@ -645,8 +647,59 @@ export function select(pick) {
   infoEl.innerHTML =
     `<div class="info-title">${d.title}</div><dl>` +
     d.rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') +
-    '</dl>';
+    `</dl><button class="linkbtn pivotbtn" id="pivotBtn" title="把旋轉中心移到此構件（快捷鍵 C）">⌖ 以此為旋轉軸心 (C)</button>`;
+  document.getElementById('pivotBtn').addEventListener('click', pivotOnSelection);
 }
+
+// ---------------- 旋轉軸心 ----------------
+// 軸心 = controls.target。換軸心時相機與目標一起平移（視角方向與距離不變），讓該點移到畫面中央，
+// 之後左鍵旋轉就繞著它轉。(a) 選取構件後按 C 或資訊面板按鈕；(b) 在模型表面雙擊。視角按鈕／F 會重設為整體模型中心。
+const pivotMarker = new THREE.Points(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)),
+  new THREE.PointsMaterial({ color: 0xe5484d, size: 10, sizeAttenuation: false, depthTest: false }),
+);
+pivotMarker.renderOrder = 999;
+pivotMarker.visible = false;
+scene.add(pivotMarker);
+let pivotTween = null;
+
+export function setPivot(point) {
+  tween = null;
+  pivotTween = { delta: point.clone().sub(controls.target), done: 0, start: performance.now(), dur: 350 };
+  pivotMarker.position.copy(point);
+  pivotMarker.visible = true;
+}
+
+export function stepPivot(now) {
+  if (!pivotTween) return;
+  const k = Math.min(1, (now - pivotTween.start) / pivotTween.dur);
+  const e = 1 - Math.pow(1 - k, 3);
+  const step = pivotTween.delta.clone().multiplyScalar(e - pivotTween.done);
+  pivotTween.done = e;
+  camera.position.add(step);
+  controls.target.add(step);
+  if (k === 1) pivotTween = null;
+}
+
+// 選取中構件的包圍盒中心（選取複本都在 selScene）
+function selectionCenter() {
+  if (!selScene.children.length) return null;
+  selScene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(selScene);
+  return box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
+}
+export function pivotOnSelection() {
+  const c = selectionCenter();
+  if (c) setPivot(c);
+  return !!c;
+}
+
+renderer.domElement.addEventListener('dblclick', (e) => {
+  if (measure.active) return;
+  raycaster.setFromCamera(eventNdc(e).ndc, camera);
+  const hit = raycaster.intersectObjects([solidGroup, supportGroup, equipGroup], true).find((h) => h.object.isMesh && isShown(h.object));
+  if (hit) setPivot(hit.point);
+});
 
 // ---------------- 量測 ----------------
 // 量測模式：點兩個點，畫出距離。游標 14 px 內有特徵點（管件端點、法蘭面、支撐頂底、基礎角點…）就吸附；
@@ -1229,6 +1282,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '2') setMode('solid');
   else if (e.key === '3') setMode('both');
   else if (e.key === 'f' || e.key === 'F') setView('fit');
+  else if (e.key === 'c' || e.key === 'C') pivotOnSelection();
   else if (e.key === 'm' || e.key === 'M') setMeasure(!measure.active);
   else if (e.key === 'Escape') {
     // 量測中：先取消第一點，再按一次結束量測
@@ -1319,6 +1373,7 @@ export function onResize() {
   for (const m of [...[...mats.values()].flatMap((x) => [x.center, x.sym]), measureMat, previewMat, gapLineMat, hoverDimMat]) m.resolution.set(w, h);
 }
 window.addEventListener('resize', onResize);
+new ResizeObserver(onResize).observe(container); // 工具列換行 → 畫布高度變動時同步調整渲染尺寸
 
 rebuild();
 setView('iso', false);
@@ -1328,6 +1383,7 @@ window.__pump = { scene, renderer, controls, params, view, get camera() { return
 
 renderer.setAnimationLoop((now) => {
   stepTween(now);
+  stepPivot(now);
   controls.update();
   if (lineGroup.visible) updateBillboards(symbols, camera);
   // 畫表面朝向時要藏起來的：線條類（單線、銲道環、格線、維修空間邊線）與透明物件
