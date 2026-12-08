@@ -1319,6 +1319,7 @@ export function onResize() {
   for (const m of [...[...mats.values()].flatMap((x) => [x.center, x.sym]), measureMat, previewMat, gapLineMat, hoverDimMat]) m.resolution.set(w, h);
 }
 window.addEventListener('resize', onResize);
+new ResizeObserver(onResize).observe(container); // 工具列換行 → 畫布高度變動時同步調整渲染尺寸
 
 rebuild();
 setView('iso', false);
