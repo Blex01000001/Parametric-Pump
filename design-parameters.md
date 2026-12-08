@@ -12,6 +12,7 @@
 
 | 參數 | 預設 | GUI 範圍／選項 | 改變時 | 說明 |
 |---|---|---|---|---|
+| `pumpType` 泵型式 | `end-top` | 端吸頂吐 / 頂吸頂吐 | onSizeChange | 頂吸頂吐規則見第 9 節（**未經使用者確認**）；選頂吸頂吐時隱藏 `sucLayout`、`riserOwnGap`、`lowRunBOP`、`lowRunClear` |
 | `rating` 壓力等級 | 150 | CL150 / CL300 | onSizeChange | 決定法蘭、閥、過濾器尺寸 |
 | `sucNps` 吸入管徑 | 8 | 2, 3, 4, 6, 8, 10, 12 | onSizeChange | |
 | `sucNozzle` 泵吸入口 | 6 | 2, 3, 4, 6, 8, 10, 12 | onSizeChange | 泵外形比例跟著變 |
@@ -31,6 +32,8 @@
 | `tankNozzleElev` 儲槽出口高度 | 1500 | 900～3000，step 50 | scheduleRebuild | 不夠時自動加大 |
 
 `onSizeChange`：先把 `pumpSpacing` 重設成新的 `Smin` 再重建。
+
+樣式庫（`styles.html`、`js/styles.js`）：每個樣式是一組套在 `DEFAULTS` 上的參數；3D 頁以 `?style=<id>` 套用，泵間距直接取 `Smin`。
 
 ---
 
@@ -151,6 +154,7 @@
 - 長度類 ∝ k：泵殼半徑 `Rv = 286k`、厚 `Wv = 160k`、馬達半徑 `272k`、軸承架 `520k`、聯軸器 `220k`、馬達長 `3.4·motorR`
 - 高度／邊距類 ∝ √k：基礎高 `250ks`、鋼底座厚 `120ks`、基礎每邊外擴 `150ks`
 - 吸入口法蘭面 `zSuc = −(Wv/2 + 270k)`；吐出口法蘭面高程 `Hd = Hs + Rv + 1.2·OD(disNozzle)`
+- 頂吸頂吐（估計）：管口中心距 `nzC = max((fOD(sucNozzle)+fOD(disNozzle))/2 + 150, r(sucNps) + fOD(disNps)/2 + 100)`；泵殼厚 `Wv = max(160k, nzC + 1.2·max(OD))`；吸入口中心 `zSuc = −nzC/2`、吐出口中心 `zDis = +nzC/2`；兩口法蘭面同高 `Hd = Hs + Rv + 1.2·max(OD(sucNozzle), OD(disNozzle))`
 - 底座半寬 `max(Rv, motorR) + 120ks`；Z 範圍 `−Wv/2 − 260ks` ～ `zEnd + 120ks`
 
 其他估算公式：
@@ -175,3 +179,23 @@
 
 Y 型估計值推算：CL150 12" 由 8"、10" 外推；CL300 8"～12" = CL150 的 A + 2 × 兩級法蘭厚差，B 同 CL150。
 所有尺寸「只用來畫圖與排管，不是採購規格」。
+
+---
+
+## 9. 頂吸頂吐（Top-Top）排管規則 —— 建議規則，**未經使用者確認**（`layouts.js` `buildLayoutTopTop`）
+
+使用者只指定要新增此泵型式，沒有提供標準圖；以下依一般配管實務推出，確認或修改前請當作暫定。
+
+| 項目 | 規則 |
+|---|---|
+| 吸入管口 / 吐出管口 | 都朝上；吸入口在 −Z（儲槽側）、吐出口在 +Z（馬達側），中心距 `nzC`（第 7 節） |
+| 吸入支管 | 集管（沿 X）→ 閘閥 → 轉角（T 型兼當；Y、籃式用彎頭）→ 350 直管（壓力計）→ 100 可撓管 → 沿 +Z 走到吸入口正上方 → 彎頭往下 → 100 可撓管 → 同心異徑管 → `5D(sucNozzle)` 直管 → 法蘭 → 吸入口。過濾器、閘閥位置規則同端吸水平集管 |
+| 吸入集管高度 `yS` | `Hd + R(sucNps) + 100 + redH + 5D + hubY(sucNozzle)`（落管放得下，最小值，不是參數） |
+| 吸入集管距離 | `zH = zSuc − (cornerLen + strainerLen + 350 + 100 + R(sucNps))`（支管沒有多餘直管，最小值） |
+| 吐出立管 | 吐出口 →（放大異徑管）→ 逆止閥 → 閘閥（閥桿朝 −X）→ 焊頸法蘭 → 250 短管（壓力計）→ 100 可撓管 → 彎頭 → 吐出集管。立管在泵正上方，沒有斜走段，不分 3"～6"／≥ 8" |
+| 吐出集管高度 `Edh` | `max(disHeaderElev, 2200, riserMin)`，`riserMin = Hd + [hubY + redH + hubY] + check + gate + hubY + 250 + 100 + R(disNps)`；不足時自動加高並寫 note |
+| 儲槽出口高度 | 下限 `yS + 2R(sucNps) + 100`（集管比泵管口高，儲槽出口要更高才落得下來；不足時自動加大並寫 note） |
+| 最小泵間距 `Smin` | `max(吸入集管左右放得下, 2·fHalf + TT_FOUNDATION_GAP, 吐出集管彎頭+三通)`，進位 50 |
+| `TT_FOUNDATION_GAP` | 600，兩基礎之間通道。**估計值**；端吸的 `NEIGHBOR_GAP`（使用者確認）量的是吐出管彎頭支撐，頂吸沒有彎頭支撐，不能直接套用 |
+| 吸入配置 `sucLayout` | 只有水平集管；選 `vertical` 時忽略並寫 note |
+| 還沒做 | 排放口（吸入落管、吐出立管）、管支撐（立管與高處吸入集管目前直接由泵管口承載）、`riserOwnGap` 類參數不適用 |

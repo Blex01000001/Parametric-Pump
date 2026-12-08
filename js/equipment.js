@@ -26,9 +26,11 @@ export function createEquipmentMaterials() {
   };
 }
 
-// 臥式端吸頂吐泵（End-suction, top-discharge）+ 馬達 + 底座 + 基礎
+// 臥式泵 + 馬達 + 底座 + 基礎。端吸頂吐（End-suction / top-discharge）：吸入口在殼體 −Z 端面；
+// 頂吸頂吐（Top-suction / top-discharge）：兩個管口都在殼體頂部，沿 Z 前後排（外形為估算，非廠商資料）
 export function pump(group, M, xp, g, P, tag) {
-  const S = new Solid(group, M.pump, { equip: { tag, desc: `離心泵（端吸頂吐）· 吸入 ${P.sucNozzle}" / 吐出 ${P.disNozzle}"` } });
+  const tt = g.type === 'top-top';
+  const S = new Solid(group, M.pump, { equip: { tag, desc: `離心泵（${tt ? '頂吸頂吐' : '端吸頂吐'}）· 吸入 ${P.sucNozzle}" / 吐出 ${P.disNozzle}"` } });
   const { Rv, Wv, Hs, Hd, zSuc, motorR, zBrg0, zBrg1, zMot0, zMot1, zEnd, foundH, baseTop, halfW } = g;
   const z0 = g.baseZ0;
   const z1 = g.baseZ1;
@@ -39,15 +41,23 @@ export function pump(group, M, xp, g, P, tag) {
   S.boxMinMax(xp - halfW, xp + halfW, foundH, baseTop, z0, z1, M.base);
 
   // 泵殼（蝸殼）與吸入、吐出管口
-  S.cyl(V(xp, Hs, -Wv / 2), V(xp, Hs, Wv / 2), Rv, Rv, 40);
-  S.cyl(V(xp, Hs, -Wv / 2 - 40), V(xp, Hs, -Wv / 2), Rv * 0.55, Rv * 0.75, 32);
-  S.boxMinMax(xp - Rv * 0.45, xp + Rv * 0.45, baseTop, Hs - Rv * 0.6, -Wv * 0.4, Wv * 0.4, M.pump);
   const sn = spec(P.sucNozzle);
   const dn = spec(P.disNozzle);
-  S.cyl(V(xp, Hs, -Wv / 2), V(xp, Hs, zSuc + sn.fT), (sn.OD / 2) * 1.12, (sn.OD / 2) * 1.05);
-  S.cyl(V(xp, Hs, zSuc), V(xp, Hs, zSuc + sn.fT), sn.fOD / 2, sn.fOD / 2, 32, M.flange);
-  S.cyl(V(xp, Hs + Rv * 0.6, 0), V(xp, Hd - dn.fT, 0), (dn.OD / 2) * 1.25, (dn.OD / 2) * 1.05);
-  S.cyl(V(xp, Hd - dn.fT, 0), V(xp, Hd, 0), dn.fOD / 2, dn.fOD / 2, 32, M.flange);
+  S.cyl(V(xp, Hs, -Wv / 2), V(xp, Hs, Wv / 2), Rv, Rv, 40);
+  S.boxMinMax(xp - Rv * 0.45, xp + Rv * 0.45, baseTop, Hs - Rv * 0.6, -Wv * 0.4, Wv * 0.4, M.pump);
+  if (tt) {
+    // 兩個朝上的管口：管頸從殼頂長到法蘭面，吸入口在 −Z、吐出口在 +Z
+    for (const [z, n] of [[zSuc, sn], [g.zDis, dn]]) {
+      S.cyl(V(xp, Hs + Rv * 0.6, z), V(xp, Hd - n.fT, z), (n.OD / 2) * 1.25, (n.OD / 2) * 1.05);
+      S.cyl(V(xp, Hd - n.fT, z), V(xp, Hd, z), n.fOD / 2, n.fOD / 2, 32, M.flange);
+    }
+  } else {
+    S.cyl(V(xp, Hs, -Wv / 2 - 40), V(xp, Hs, -Wv / 2), Rv * 0.55, Rv * 0.75, 32);
+    S.cyl(V(xp, Hs, -Wv / 2), V(xp, Hs, zSuc + sn.fT), (sn.OD / 2) * 1.12, (sn.OD / 2) * 1.05);
+    S.cyl(V(xp, Hs, zSuc), V(xp, Hs, zSuc + sn.fT), sn.fOD / 2, sn.fOD / 2, 32, M.flange);
+    S.cyl(V(xp, Hs + Rv * 0.6, 0), V(xp, Hd - dn.fT, 0), (dn.OD / 2) * 1.25, (dn.OD / 2) * 1.05);
+    S.cyl(V(xp, Hd - dn.fT, 0), V(xp, Hd, 0), dn.fOD / 2, dn.fOD / 2, 32, M.flange);
+  }
 
   // 軸承架、聯軸器護罩
   S.cyl(V(xp, Hs, zBrg0), V(xp, Hs, zBrg1), Rv * 0.42, Rv * 0.38, 28);
