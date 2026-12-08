@@ -190,6 +190,21 @@
         color: var(--accent-text);
       }
 
+      .linkbtn {
+        font-size: 13px;
+        padding: 5px 11px;
+        border: 1px solid var(--panel-border);
+        border-radius: 7px;
+        background: var(--btn);
+        color: var(--text);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .linkbtn:hover {
+        background: var(--btn-hover);
+      }
+
       /* ---------- 右側參數面板 ---------- */
       #gui {
         position: fixed;

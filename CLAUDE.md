@@ -5,7 +5,7 @@
 
 使用者熟悉 ASME 管件標準與配管實務。**用繁體中文溝通**，配管術語可以直接用（BOP、PI、5D、LR 彎頭、偏心異徑管頂平…），不用解釋。
 
-**所有參數、常數、推導公式都整理在 [`docs/design-parameters.md`](docs/design-parameters.md)**。查數值看那份；改了程式裡的常數或公式，同一次修改要更新那份文件。
+**所有參數、常數、推導公式都整理在 [`design-parameters.md`](design-parameters.md)**（repo 根目錄）。查數值看那份；改了程式裡的常數或公式，同一次修改要更新那份文件。
 
 ---
 
@@ -16,14 +16,15 @@
 index.html          頁面骨架 + 小型 importmap（指向 vendor/）
 css/style.css       樣式
 favicon.svg         瀏覽器頁籤圖示
-js/<區段>.js         pipeSpec / route / layout / solid / singleLine / equipment / info / main（見第 2 節）
+js/<區段>.js         pipeSpec / route / layout / layouts / plan / styles / solid / singleLine / equipment / info / main / gallery（見第 2 節）
+styles.html         樣式庫頁面（挑選樣式、俯視圖預覽，套用後以 ?style=<id> 開 3D 頁）；css/gallery.css
 vendor/             three.js r169 與 addons、lil-gui（版本鎖定，不用 CDN）
 tools/smoke-test.js 冒煙測試
 .nojekyll           讓 Pages 不經 Jekyll 處理
 ```
 - **必須經 http(s) 開啟**（ES module 不支援 `file://`）。本機：`python3 -m http.server` 或 `PumpPiping.bat`；線上：GitHub Pages（Settings → Pages → 從分支根目錄部署）。**不再提供雙擊離線的單檔版**（使用者已決定）。
 - `vendor/` 內是從原單檔 importmap 解碼出來的原樣檔案，**不要手改**。
-- 各 `js/*.js` 之間用 ES module `import/export`；依賴方向是 pipeSpec → route → layout → solid → singleLine/equipment → info → main，**不要讓前面的模組 import 後面的**（避免循環）。
+- 各 `js/*.js` 之間用 ES module `import/export`；依賴方向是 pipeSpec → route → layout → layouts → plan → solid → singleLine/equipment → info → main，**不要讓前面的模組 import 後面的**（避免循環）。
 - 公開 repo：**不可 commit 公司標準圖、專案資料或任何工作檔**。
 
 ### AutoCAD
@@ -41,11 +42,15 @@ tools/smoke-test.js 冒煙測試
 |---|---|
 | `pipeSpec` | 尺寸表與尺寸函式：`spec(nps)`、`elbowR`、`fiveD`、`npsLabel`、過濾器表 |
 | `route` | `PipeLine`（一條管線 = 依序的 `pieces`）與 `RouteBuilder`（烏龜繪圖式排管） |
-| `layout` | `DEFAULTS`、`pumpGeom`、`buildLayout(params)` —— **所有配管規則都在這裡** |
+| `layout` | `DEFAULTS`、`pumpGeom`、`buildLayoutEndTop(params)`（端吸頂吐）—— 端吸配管規則在這裡 |
+| `layouts` | `buildLayout(params)` 依 `pumpType` 分派；`buildLayoutTopTop`（頂吸頂吐）的配管規則在這裡 |
+| `plan` | `buildPlanDrawing(layout, box)`、`planSvg`、`planBox`：平面圖圖元（AutoCAD、預覽、樣式庫俯視圖共用） |
+| `styles` | 樣式庫的樣式清單（一組套在 `DEFAULTS` 上的參數） |
 | `solid` | `Solid` 類別、`buildSolids`：3D 實體、螺栓 InstancedMesh、銲道環、閥門操作空間 |
 | `singleLine` | `buildSingleLine`：ISO 風格單線圖，符號是繞管軸轉的看板（`updateBillboards`） |
 | `equipment` | 泵、馬達、底座、基礎、儲槽 |
 | `info` | `pieceName`/`pieceSize`/`describe`（點選資訊）、`buildMTO` |
+| `gallery` | 樣式庫頁面（`styles.html`）：每個樣式 `buildLayout` → `buildPlanDrawing` → SVG |
 | `main` | 場景、描邊 `OutlineRenderer`、`rebuild()`、最小佔用空間框、量測、平面圖 → AutoCAD、面板、淨距警告、hover 尺寸、lil-gui 參數 |
 
 ### 資料流（核心設計，必須維持）
@@ -56,7 +61,7 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
         buildSolids        buildSingleLine         buildMTO      buildPlanDrawing
 ```
 - **實體、單線、MTO、AutoCAD 平面圖全部由同一份 `pieces` 產生**，不可在任何一個顯示層另外算幾何，否則各視圖會不一致。
-- `buildLayout` 是**純函式**（除了 `setRating` 設定全域 `RATING`）：不碰 DOM、不碰 scene。新規則加在這裡。
+- `buildLayout`（layouts.js）是**純函式**（除了 `setRating` 設定全域 `RATING`）：不碰 DOM、不碰 scene。新規則加在這裡（端吸：`layout.js`；頂吸頂吐：`layouts.js`）。頂吸頂吐的規則是依實務推出的暫定規則，**尚未經使用者確認**（見 `design-parameters.md` 第 9 節）。
 - `rebuild()` 會整個重建場景；參數變動走 `scheduleRebuild()`（同一幀合併）。改管徑類參數走 `onSizeChange()`（先把泵間距重設為新的 `Smin`）。
 - 平面圖 SVG 預覽與送到 AutoCAD 的是**同一份** `cadPlan`。圖元格式（L/P/C/A/T/D）與圖層 `PP_*` 定義在 `buildPlanDrawing` 上方的註解。
 
@@ -75,7 +80,7 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
 
 ## 3. 配管規則的處理原則
 
-具體規則與數值見 `docs/design-parameters.md`。這裡只列處理原則。
+具體規則與數值見 `design-parameters.md`。這裡只列處理原則。
 
 - **標「使用者確認」的規則，不經使用者同意不得更改**。目前有：
   - 吐出管 ↔ 鄰泵基礎淨距 `NEIGHBOR_GAP` 是固定值，不是參數。
@@ -100,7 +105,7 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
 - 註解、UI 文字、警告訊息用**繁體中文**；識別字用英文。註解要說明「為什麼」與依據的圖號，沿用現有密度。
 - 管線編號：`P-1001`/`P-1002` 吸入、`P-2001`/`P-2002` 吐出、`I-xxxx` 壓力計、`D-xxxx` 排放；顏色在 `LINE_COLORS`。
 - 畫面風格參考 Plamo（iLLOCA）：米白背景、霧面材質、細黑描邊、選取時黃色外框。新物件沿用 `matte()` 與描邊流程。
-- 新增 GUI 參數：加到 `DEFAULTS` → lil-gui 對應資料夾 → 決定走 `scheduleRebuild` 還是 `onSizeChange` → 更新 `docs/design-parameters.md` 第 1 節。
+- 新增 GUI 參數：加到 `DEFAULTS` → lil-gui 對應資料夾 → 決定走 `scheduleRebuild` 還是 `onSizeChange` → 更新 `design-parameters.md` 第 1 節。
 - 數字顯示用 `fmt()`（千分位、四捨五入到 mm）。
 - `window.__pump` 是除錯入口（`params`、`layout`、`rebuild`、`setView`、`setMode`），保留它。
 
@@ -111,17 +116,17 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
 沒有測試框架。改完至少做：
 
 1. **無 console 錯誤**：頁面能載入、`window.__pump.layout` 存在。
-2. **參數矩陣無 warning**：CL150/300 × 水平/垂直吸入 × T/Y/籃式 × 吐出 4"/6"/8"/12"（共 48 組），每組 `pumpSpacing` 設 0 讓它自動回到 `Smin`，`layout.warnings` 應全為空。
+2. **參數矩陣無 warning**：端吸 CL150/300 × 水平/垂直吸入 × T/Y/籃式 × 吐出 4"/6"/8"/12"（48 組）＋頂吸頂吐 CL150/300 × T/Y/籃式 × 吐出 4"/6"/8"/12"（24 組，共 72 組），每組 `pumpSpacing` 設 0 讓它自動回到 `Smin`，`layout.warnings` 應全為空。
 3. 動到幾何時，截圖等角／平面視角目視檢查；動到 AutoCAD 匯出時檢查 SVG 預覽。
 
 環境裡有 Playwright 時用 `tools/smoke-test.js`（自己起 http 伺服器，不需另外啟動）：
 
 ```bash
 node tools/smoke-test.js
-# 輸出 {"errs":[],"cases":48,"warn":[],...} 且 exit code 0 才算通過
+# 輸出 {"errs":[],"cases":72,"warn":[],...} 且 exit code 0 才算通過
 ```
 
-它也會檢查「下載圖元檔」的格式。沒有 Node/Playwright 時，請使用者用 http 開啟頁面，在 DevTools console 跑同樣的迴圈。
+它也會檢查「下載圖元檔」的格式、樣式庫頁面（每個樣式都有預覽、無 warning）與 `?style=` 套用。新增樣式時，在 `js/styles.js` 加一筆即可。沒有 Node/Playwright 時，請使用者用 http 開啟頁面，在 DevTools console 跑同樣的迴圈。
 
 ---
 

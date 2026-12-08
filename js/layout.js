@@ -13,8 +13,9 @@ import { DIR, PipeLine, RouteBuilder } from './route.js';
 //   3"～6" 量到立管彎頭支撐中心（comment01/001、comment_03）；≥ 8" 量到落地段管外壁（comment_02）
 export const NEIGHBOR_GAP = 600;
 
-// 吸入集管位置、吐出立管位置都由規則算出最小值，不再是參數（見 buildLayout）
+// 吸入集管位置、吐出立管位置都由規則算出最小值，不再是參數（見 buildLayoutEndTop；頂吸頂吐見 layouts.js）
 export const DEFAULTS = {
+  pumpType: 'end-top', // 泵型式：'end-top' 端吸頂吐（吸入口在殼體端面）／'top-top' 頂吸頂吐（吸入、吐出口都朝上）
   rating: 150, // 壓力等級：150 = CL150、300 = CL300
   sucNps: 8, // 吸入管徑
   sucNozzle: 6, // 泵吸入口
@@ -50,16 +51,23 @@ export function pumpGeom(P) {
   const ODd = spec(P.disNozzle).OD;
   const k = Math.max(0.7, ODs / 168.3, ODd / 114.3);
   const ks = Math.sqrt(k);
+  const tt = P.pumpType === 'top-top';
   const Rv = 286 * k; // 泵殼（蝸殼）半徑
-  const Wv = 160 * k; // 泵殼厚度 (Z)
+  // 頂吸頂吐（估計值，非廠商資料）：兩個管口都朝上，沿泵軸前後排。
+  //   吸入口在 −Z 側（儲槽側）、吐出口在 +Z 側（馬達側）。管口中心距 = 兩片法蘭半徑相加 + 150 淨距；
+  //   吸入管（可能比泵吸入口大）的管壁與吐出管閥件也不能碰，所以取兩者較大值。泵殼 Z 向長度包住兩個管口座
+  const nzC = tt ? Math.max((spec(P.sucNozzle).fOD + spec(P.disNozzle).fOD) / 2 + 150, radius(P.sucNps) + spec(P.disNps).fOD / 2 + 100) : 0;
+  const Wv = tt ? Math.max(160 * k, nzC + 1.2 * Math.max(ODs, ODd)) : 160 * k; // 泵殼厚度 (Z)
   const foundH = Math.round(250 * ks); // 混凝土基礎高
   const baseH = Math.round(120 * ks); // 鋼底座厚
   const fMargin = Math.round(150 * ks); // 混凝土基礎比鋼底座每邊外擴
   const baseTop = foundH + baseH;
   const Hs = Math.max(P.shaftHeight, baseTop + Rv + 60);
   const motorR = 272 * k;
-  const zSuc = -(Wv / 2 + 270 * k); // 吸入口法蘭面
-  const Hd = Hs + Rv + 1.2 * ODd; // 吐出口法蘭面高程
+  // 端吸：吸入口法蘭面的 Z；頂吸：吸入口中心線的 Z
+  const zSuc = tt ? -nzC / 2 : -(Wv / 2 + 270 * k);
+  const zDis = tt ? nzC / 2 : 0; // 吐出口中心線的 Z
+  const Hd = Hs + Rv + 1.2 * (tt ? Math.max(ODs, ODd) : ODd); // 吐出口法蘭面高程（頂吸頂吐：吸入口同高）
   const zBrg0 = Wv / 2;
   const zBrg1 = zBrg0 + 520 * k;
   const zMot0 = zBrg1 + 220 * k;
@@ -69,7 +77,7 @@ export function pumpGeom(P) {
   const halfW = Math.max(Rv, motorR) + 120 * ks;
   const baseZ0 = -Wv / 2 - 260 * ks;
   const baseZ1 = zEnd + 120 * ks;
-  return { k, ODs, ODd, Rv, Wv, foundH, baseH, baseTop, fMargin, Hs, motorR, zSuc, Hd, zBrg0, zBrg1, zMot0, zMot1, zEnd, halfW, baseZ0, baseZ1 };
+  return { type: tt ? 'top-top' : 'end-top', nzC, zDis, k, ODs, ODd, Rv, Wv, foundH, baseH, baseTop, fMargin, Hs, motorR, zSuc, Hd, zBrg0, zBrg1, zMot0, zMot1, zEnd, halfW, baseZ0, baseZ1 };
 }
 
 export const pumpFootprint = (xp, g) => ({
@@ -175,7 +183,35 @@ export function postIsClear(x, z, top, postR, self, obstacles, keepOut) {
   return true;
 }
 
-export function buildLayout(input) {
+// 低處水平直管（中心高 < 2 m）下方放立柱；先試中點，撞到下方管線或泵基礎就沿管子換位置，都不行就不放。
+// 高處的吐出集管不放直立支撐（comment01/001），改由立管底部的彎頭支撐承載。端吸、頂吸兩種泵共用。
+export function postSupports(lines, keepOut) {
+  const obstacles = collectObstacles(lines);
+  const supports = [];
+  for (const l of lines) {
+    if (l.nps < 2) continue;
+    for (const pc of l.pieces) {
+      if (pc.kind !== 'pipe' || pc.len < 300 || Math.abs(pc.dir.y) > 0.1) continue;
+      if (pc.pts.a.y > 2000) continue;
+      const r = radius(l.nps);
+      const postR = Math.max(45, r * 0.35);
+      const n = Math.max(1, Math.ceil(pc.len / 3500));
+      for (let i = 0; i < n; i++) {
+        const span = 1 / n;
+        for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+          const p = pc.pts.a.clone().lerp(pc.pts.b, (i + t) * span);
+          const top = p.y - r;
+          if (!postIsClear(p.x, p.z, top, postR, pc, obstacles, keepOut)) continue;
+          supports.push({ type: 'post', line: l, nps: l.nps, dir: pc.dir.clone(), x: p.x, z: p.z, bottom: 0, top, zone: pc.zone });
+          break;
+        }
+      }
+    }
+  }
+  return supports;
+}
+
+export function buildLayoutEndTop(input) {
   setRating(input.rating);
   const warnings = [];
   const notes = [];
@@ -554,29 +590,7 @@ export function buildLayout(input) {
   // ---------------- 管支撐 ----------------
   // 低處水平直管（中心高 < 2 m）下方放立柱；先試中點，撞到下方管線或泵基礎就沿管子換位置，都不行就不放。
   // 高處的吐出集管不放直立支撐（comment01/001），改由立管底部的彎頭支撐承載。
-  const obstacles = collectObstacles(lines);
-  const keepOut = [pumpFootprint(xA, g), pumpFootprint(xB, g)];
-  const supports = [];
-  for (const l of lines) {
-    if (l.nps < 2) continue;
-    for (const pc of l.pieces) {
-      if (pc.kind !== 'pipe' || pc.len < 300 || Math.abs(pc.dir.y) > 0.1) continue;
-      if (pc.pts.a.y > 2000) continue;
-      const r = radius(l.nps);
-      const postR = Math.max(45, r * 0.35);
-      const n = Math.max(1, Math.ceil(pc.len / 3500));
-      for (let i = 0; i < n; i++) {
-        const span = 1 / n;
-        for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-          const p = pc.pts.a.clone().lerp(pc.pts.b, (i + t) * span);
-          const top = p.y - r;
-          if (!postIsClear(p.x, p.z, top, postR, pc, obstacles, keepOut)) continue;
-          supports.push({ type: 'post', line: l, nps: l.nps, dir: pc.dir.clone(), x: p.x, z: p.z, bottom: 0, top, zone: pc.zone });
-          break;
-        }
-      }
-    }
-  }
+  const supports = postSupports(lines, [pumpFootprint(xA, g), pumpFootprint(xB, g)]);
 
   // 彎頭支撐：立柱從地面頂到彎頭外弧，位置在垂直段中心線正下方。
   // 只放在「垂直段在上面」的彎頭：立管底部（水平 → 往上），以及 ≥ 8" 落地段底部（往下 → 水平）。
@@ -671,6 +685,7 @@ export function buildLayout(input) {
     tankLine: L1,
     // 給「最小佔用空間」面板用的設計數值
     design: {
+      pumpType: 'end-top',
       rating: P.rating,
       S,
       Smin,

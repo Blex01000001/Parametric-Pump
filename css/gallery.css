@@ -1,0 +1,86 @@
+:root {
+  --bg: #eef1f4;
+  --panel: #ffffff;
+  --border: rgba(20, 30, 40, 0.14);
+  --text: #1c232b;
+  --muted: #66717d;
+  --accent: #1f6feb;
+  --accent-text: #ffffff;
+  --btn: #f3f5f7;
+  --btn-hover: #e3e8ee;
+  --bad: #c62828;
+  --thumb: #ffffff;
+  --shadow: 0 2px 10px rgba(20, 30, 40, 0.1);
+  font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181d;
+    --panel: #1e242b;
+    --border: rgba(255, 255, 255, 0.12);
+    --text: #e4e8ec;
+    --muted: #8f9aa6;
+    --btn: #2a313a;
+    --btn-hover: #36404b;
+    --bad: #ff6b6b;
+    --shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+
+.bar {
+  position: sticky; top: 0; z-index: 3;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.brand .mark { width: 26px; height: 26px; border-radius: 6px; background: conic-gradient(#ff00ff 0 25%, #b4e61e 0 50%, #e8211b 0 75%, #00dde6 0); }
+.brand .title { font-weight: 700; font-size: 16px; }
+.brand .sub { font-size: 12px; color: var(--muted); }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip, .btn {
+  font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--btn); color: var(--text);
+  text-decoration: none; white-space: nowrap;
+}
+.btn { border-radius: 8px; }
+.chip:hover, .btn:hover { background: var(--btn-hover); }
+.chip[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; padding: 9px 14px; display: block; text-align: center; }
+.btn.primary:hover { filter: brightness(1.08); }
+
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; padding: 16px; align-items: start; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.card {
+  display: flex; flex-direction: column; text-align: left; font: inherit; color: inherit; padding: 0; cursor: pointer;
+  background: var(--panel); border: 2px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow);
+}
+.card:hover { border-color: var(--muted); }
+.card[aria-pressed="true"] { border-color: var(--accent); }
+.thumb { aspect-ratio: 4 / 3; background: var(--thumb); display: flex; align-items: center; justify-content: center; }
+.thumb svg { width: 100%; height: 100%; display: block; }
+.card .meta { padding: 10px 12px 12px; }
+.card .pump { font-size: 11px; color: var(--muted); }
+.card .name { font-size: 14px; font-weight: 600; margin: 2px 0 6px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--btn); border: 1px solid var(--border); color: var(--muted); }
+.tag.bad { color: var(--bad); border-color: var(--bad); }
+
+.detail { position: sticky; top: 76px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; box-shadow: var(--shadow); }
+.detail h2 { margin: 0 0 2px; font-size: 16px; }
+.detail .pump { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.detail .thumb { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+.detail p { font-size: 13px; line-height: 1.55; margin: 0 0 10px; }
+.detail dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; margin: 0 0 12px; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; text-align: right; }
+.detail ul { margin: 0 0 10px; padding-left: 18px; font-size: 12px; color: var(--bad); }
+.legend { font-size: 11px; color: var(--muted); margin: -4px 0 10px; }
+
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: 1fr; }
+  .detail { position: static; order: -1; }
+}
