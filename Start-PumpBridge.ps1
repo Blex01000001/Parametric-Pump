@@ -391,6 +391,16 @@ try {
             if ($method -eq 'GET' -and ($path -eq '/' -or $path -eq '/index.html')) {
                 Send-Bytes -Ctx $ctx -Bytes ([IO.File]::ReadAllBytes($HtmlPath)) -ContentType 'text/html; charset=utf-8'
             }
+            elseif ($method -eq 'GET' -and $path -match '^/(js|css|vendor)/[a-z0-9_.\-]+\.(js|css)$') {
+                # 拆檔後的靜態檔（只開放這三個資料夾、檔名限英數底線點橫線，不可能跳出目錄）
+                $file = Join-Path $ScriptDir ($path.TrimStart('/') -replace '/', '\')
+                if (Test-Path -LiteralPath $file -PathType Leaf) {
+                    $ct = if ($path.EndsWith('.css')) { 'text/css; charset=utf-8' } else { 'text/javascript; charset=utf-8' }
+                    Send-Bytes -Ctx $ctx -Bytes ([IO.File]::ReadAllBytes($file)) -ContentType $ct
+                } else {
+                    Send-Text -Ctx $ctx -Text 'Not Found' -ContentType 'text/plain; charset=utf-8' -Status 404
+                }
+            }
             elseif ($method -eq 'GET' -and $path -eq '/status') {
                 Send-Json -Ctx $ctx -Object (Get-AcadStatus)
             }

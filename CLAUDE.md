@@ -11,31 +11,30 @@
 
 ## 1. 檔案與部署
 
-### 現況：單一 `index.html`
-- 雙擊即可開啟，不需要伺服器、不需要網路。
-- 檔案約 1.2 MB，其中約 1 MB 是 `<script type="importmap">` 內以 **base64 data URI 內嵌的 three.js r169** 及 addons（OrbitControls、CSS2DRenderer、RoomEnvironment、Line2 系列、lil-gui 0.17、Pass/FullScreenQuad）。
-  - **絕對不要整檔 Read，也不要 Read / cat / grep 輸出 importmap 那幾行**（單行就有 900 KB）。
-  - 讀程式碼時先 `grep -n` 找區段，再用 Read 的 `offset`/`limit` 只讀需要的部分。
-  - 修改用 Edit 的精確字串比對，**不要動 importmap 區塊**。
-- 應用程式碼全部在檔尾那個 `<script type="module">` 裡（約 3,700 行）。
+### 現況：靜態網站（GitHub Pages）
+```
+index.html          頁面骨架 + 小型 importmap（指向 vendor/）
+css/style.css       樣式
+js/<區段>.js         pipeSpec / route / layout / solid / singleLine / equipment / info / main（見第 2 節）
+vendor/             three.js r169 與 addons、lil-gui（版本鎖定，不用 CDN）
+tools/smoke-test.js 冒煙測試
+.nojekyll           讓 Pages 不經 Jekyll 處理
+```
+- **必須經 http(s) 開啟**（ES module 不支援 `file://`）。本機：`python3 -m http.server` 或 `PumpPiping.bat`；線上：GitHub Pages（Settings → Pages → 從分支根目錄部署）。**不再提供雙擊離線的單檔版**（使用者已決定）。
+- `vendor/` 內是從原單檔 importmap 解碼出來的原樣檔案，**不要手改**。
+- 各 `js/*.js` 之間用 ES module `import/export`；依賴方向是 pipeSpec → route → layout → solid → singleLine/equipment → info → main，**不要讓前面的模組 import 後面的**（避免循環）。
+- 公開 repo：**不可 commit 公司標準圖、專案資料或任何工作檔**。
 
-### 未來：改用 GitHub Pages
-遷移時要處理的事（細節動手前先跟使用者確認）：
-- **拆檔**：把 module 依第 2 節的區段拆成多個 `.js`，three.js 改成 repo 內的 vendor 檔或 CDN（版本鎖在 r169）。是否還要保留可離線雙擊的單檔版，需要使用者決定。
-- **AutoCAD 橋接**：現在頁面是 `POST /draw`（相對路徑，由本機橋接服務提供頁面）。放到 `github.io` 後要改成明確的 `http://127.0.0.1:<port>/draw`，橋接服務要回 CORS 標頭，還要注意瀏覽器對 https 頁面呼叫本機位址（Private Network Access）的限制；替代方案是讓頁面下載圖元 JSON，再由 AutoCAD 端讀檔。
-- **公開範圍**：GitHub Pages 的 repo 通常是公開的。**不可 commit 公司標準圖、專案資料或任何工作檔**；放什麼進 repo 由使用者決定。
-- 遷移完成後更新本節與第 6 節的驗證方式（改成用 http 開啟）。
-
-### 外部配套（不在此檔，但程式有依賴）
-- `PumpPiping.bat` → 啟動 PowerShell 橋接服務（本機 HTTP），用 http 開啟本頁；頁面 `POST /draw` 把圖元 JSON 交給它。
-- `PUMPPIPE.lsp` → AutoCAD LISP，讀圖元並在 AutoCAD 繪圖（AutoCAD 指令 `PUMPPIPE`）。
-- 以 `file://` 直接開啟時，「送到 AutoCAD」會被擋並提示改用 bat。**改 `/draw` 的 JSON 格式時，三邊（JS、PowerShell、LSP）要一起改**；手上沒有 bat/lsp 原始檔時，先問使用者要。
+### AutoCAD
+- 頁面在 `127.0.0.1`／`localhost`（由 `PumpPiping.bat` 提供）時，「送到 AutoCAD」照舊 `POST /draw`；橋接服務現在也會提供 `js/`、`css/`、`vendor/` 靜態檔。
+- 在 GitHub Pages（https）上，瀏覽器會擋 https → 本機位址，所以改為「**下載圖元檔**」`pumppipe_plan.txt`，在 AutoCAD 載入 `PUMPPIPE.lsp` 後輸入 `PP_FILE` 選檔即可。檔案格式與橋接服務寫的資料檔相同（`planToDataText` ＝ PowerShell 的 `ConvertTo-DataLines`，格式見 `PUMPPIPE.lsp` 檔頭）。**改圖元格式時，JS（`planToDataText`、`planSvg`）、PowerShell、LSP 三邊要一起改**。
+- `PumpPiping.bat`、`Start-PumpBridge.ps1`、`PUMPPIPE.lsp` 在 repo 根目錄。靜態檔服務的 PowerShell 修改尚未在 Windows 上實測。
 
 ---
 
 ## 2. 程式架構
 
-區段以 `// ════` 分隔線 + 名稱標示，用 `grep -n '^// [a-zA-Z]' index.html` 找位置：
+區段以 `// ════` 分隔線 + 名稱標示，每個區段對應一個 `js/<區段>.js`（`main` 區段為 `js/main.js`）：
 
 | 區段 | 內容 |
 |---|---|
@@ -114,14 +113,14 @@ params ──► buildLayout() ──► layout { lines[].pieces, supports, warn
 2. **參數矩陣無 warning**：CL150/300 × 水平/垂直吸入 × T/Y/籃式 × 吐出 4"/6"/8"/12"（共 48 組），每組 `pumpSpacing` 設 0 讓它自動回到 `Smin`，`layout.warnings` 應全為空。
 3. 動到幾何時，截圖等角／平面視角目視檢查；動到 AutoCAD 匯出時檢查 SVG 預覽。
 
-環境裡有 Playwright 時用 `tools/smoke-test.js`：
+環境裡有 Playwright 時用 `tools/smoke-test.js`（自己起 http 伺服器，不需另外啟動）：
 
 ```bash
-node tools/smoke-test.js /absolute/path/to/index.html
-# 輸出 { errs: [], cases: 48, warn: [] } 且 exit code 0 才算通過
+node tools/smoke-test.js
+# 輸出 {"errs":[],"cases":48,"warn":[],...} 且 exit code 0 才算通過
 ```
 
-沒有 Node/Playwright 時，請使用者用瀏覽器開啟，在 DevTools console 跑同樣的迴圈。
+它也會檢查「下載圖元檔」的格式。沒有 Node/Playwright 時，請使用者用 http 開啟頁面，在 DevTools console 跑同樣的迴圈。
 
 ---
 
