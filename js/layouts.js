@@ -40,7 +40,7 @@ export function buildLayoutTopTop(input) {
     notes.push(`泵吐出口 ${npsLabel(P.disNozzle)} 大於吐出管，改為 ${npsLabel(P.disNps)}`);
     P.disNozzle = P.disNps;
   }
-  if (P.sucLayout === 'vertical') notes.push('頂吸頂吐只有水平集管一種吸入配置，「垂直落管」不適用');
+  if (P.sucLayout === 'vertical') notes.push('Top-Top只有水平集管一種吸入配置，「垂直落管」不適用');
 
   const g = pumpGeom(P);
   if (g.Hs > P.shaftHeight) notes.push(`泵軸心高自動加大為 ${Math.round(g.Hs)} mm（泵殼放得下底座）`);

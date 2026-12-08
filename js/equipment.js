@@ -30,7 +30,7 @@ export function createEquipmentMaterials() {
 // 頂吸頂吐（Top-suction / top-discharge）：兩個管口都在殼體頂部，沿 Z 前後排（外形為估算，非廠商資料）
 export function pump(group, M, xp, g, P, tag) {
   const tt = g.type === 'top-top';
-  const S = new Solid(group, M.pump, { equip: { tag, desc: `離心泵（${tt ? '頂吸頂吐' : '端吸頂吐'}）· 吸入 ${P.sucNozzle}" / 吐出 ${P.disNozzle}"` } });
+  const S = new Solid(group, M.pump, { equip: { tag, desc: `離心泵（${tt ? 'Top-Top' : 'End-Top'}）· 吸入 ${P.sucNozzle}" / 吐出 ${P.disNozzle}"` } });
   const { Rv, Wv, Hs, Hd, zSuc, motorR, zBrg0, zBrg1, zMot0, zMot1, zEnd, foundH, baseTop, halfW } = g;
   const z0 = g.baseZ0;
   const z1 = g.baseZ1;

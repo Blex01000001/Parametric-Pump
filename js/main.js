@@ -966,7 +966,7 @@ export function updatePanels() {
     `<div class="muted">虛線框 = 泵組管線外擴 ${DASH_MARGIN} mm，分支三通往外 ${DASH_TEE} mm</div></div>` +
     '<dl>' +
     row('maint', '含馬達維修空間', `${fmt(Lm)} × ${fmt(Wm)} mm（${m2(Lm, Wm)} m²）`) +
-    row(null, '泵型式', tt ? '頂吸頂吐 Top-Top' : '端吸頂吐 End-Top') +
+    row(null, '泵型式', tt ? 'Top-Top' : 'End-Top') +
     row(null, '壓力等級', `CL${d.rating}`) +
     row('S', '泵間距', `${fmt(d.S)} mm（最小 ${fmt(d.Smin)}）`) +
     row(null, '吸入配置', tt ? '水平集管 + 吸入口上方落管' : d.vert ? '垂直落管（上方集管）' : '水平集管') +
@@ -1320,7 +1320,7 @@ export function onSizeChange() {
 }
 
 export const fP = gui.addFolder('泵與管線');
-fP.add(params, 'pumpType', { '端吸頂吐 End-Top': 'end-top', '頂吸頂吐 Top-Top': 'top-top' }).name('泵型式').onChange(onSizeChange);
+fP.add(params, 'pumpType', { 'End-Top': 'end-top', 'Top-Top': 'top-top' }).name('泵型式').onChange(onSizeChange);
 fP.add(params, 'rating', { CL150: 150, CL300: 300 }).name('壓力等級').onChange(onSizeChange);
 fP.add(params, 'sucNps', PROCESS_NPS).name('吸入管徑 (in)').onChange(onSizeChange);
 fP.add(params, 'sucNozzle', PROCESS_NPS).name('泵吸入口 (in)').onChange(onSizeChange);
