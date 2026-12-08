@@ -15,6 +15,7 @@
 ```
 index.html          頁面骨架 + 小型 importmap（指向 vendor/）
 css/style.css       樣式
+favicon.svg         瀏覽器頁籤圖示
 js/<區段>.js         pipeSpec / route / layout / solid / singleLine / equipment / info / main（見第 2 節）
 vendor/             three.js r169 與 addons、lil-gui（版本鎖定，不用 CDN）
 tools/smoke-test.js 冒煙測試
