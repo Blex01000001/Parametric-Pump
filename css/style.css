@@ -1,0 +1,623 @@
+      :root {
+        --bg-top: #eef1f4;
+        --bg-bottom: #c7cdd4;
+        --panel: rgba(255, 255, 255, 0.9);
+        --panel-border: rgba(20, 30, 40, 0.12);
+        --text: #1c232b;
+        --muted: #66717d;
+        --accent: #1f6feb;
+        --accent-text: #ffffff;
+        --btn: #f3f5f7;
+        --btn-hover: #e3e8ee;
+        --bad: #c62828;
+        --note: #1f5fbf;
+        --shadow: 0 4px 18px rgba(20, 30, 40, 0.12);
+        font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      }
+
+      body.dark {
+        --bg-top: #1d232b;
+        --bg-bottom: #0f1318;
+        --panel: rgba(28, 33, 40, 0.92);
+        --panel-border: rgba(255, 255, 255, 0.1);
+        --text: #e4e8ec;
+        --muted: #8f9aa6;
+        --btn: #2a313a;
+        --btn-hover: #36404b;
+        --bad: #ff6b6b;
+        --note: #7fb0ff;
+        --shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        color: var(--text);
+        background: linear-gradient(var(--bg-top), var(--bg-bottom));
+      }
+
+      #viewport {
+        position: fixed;
+        inset: 0;
+      }
+
+      #viewport canvas {
+        display: block;
+        touch-action: none;
+      }
+
+      .labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      /* ---------- 3D 標籤 ---------- */
+      .tag {
+        font: 600 11px/1.2 "Cascadia Mono", Consolas, "Microsoft JhengHei", monospace;
+        white-space: nowrap;
+        padding: 2px 6px;
+        border-radius: 3px;
+        color: #1c232b;
+        background: rgba(255, 255, 255, 0.88);
+        border-left: 4px solid var(--c, #888);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+      }
+
+      .tag.equip {
+        font-size: 12px;
+        border-left: none;
+        background: #1c232b;
+        color: #fff;
+        padding: 3px 8px;
+      }
+
+      .tag.note {
+        border-left: none;
+        background: rgba(31, 111, 235, 0.92);
+        color: #fff;
+      }
+
+      .tag.pi {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 1.5px solid #1c232b;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 9px;
+        background: #fff;
+      }
+
+      body.dark .tag {
+        background: rgba(20, 24, 30, 0.88);
+        color: #e4e8ec;
+      }
+
+      body.dark .tag.pi {
+        border-color: #e4e8ec;
+      }
+
+      /* ---------- 上方工具列 ---------- */
+      .topbar {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        padding: 8px 12px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 10px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(6px);
+        z-index: 5;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-right: auto;
+      }
+
+      .brand .mark {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        background: conic-gradient(#ff00ff 0 25%, #b4e61e 0 50%, #e8211b 0 75%, #00dde6 0);
+      }
+
+      .brand .title {
+        font-weight: 700;
+        font-size: 15px;
+      }
+
+      .brand .sub {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .group .label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--panel-border);
+        border-radius: 7px;
+        overflow: hidden;
+      }
+
+      .seg button {
+        font: inherit;
+        font-size: 13px;
+        padding: 5px 11px;
+        border: 0;
+        border-right: 1px solid var(--panel-border);
+        background: var(--btn);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .seg button:last-child {
+        border-right: 0;
+      }
+
+      .seg button:hover {
+        background: var(--btn-hover);
+      }
+
+      .seg button.active {
+        background: var(--accent);
+        color: var(--accent-text);
+      }
+
+      /* ---------- 右側參數面板 ---------- */
+      #gui {
+        position: fixed;
+        top: 76px;
+        right: 12px;
+        z-index: 4;
+        max-height: calc(100vh - 100px);
+        overflow: auto;
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+      }
+
+      #gui .lil-gui.root {
+        --width: 300px;
+        --name-width: 48%;
+        --font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+        --font-size: 12px;
+        --widget-height: 22px;
+      }
+
+      /* ---------- 左側資訊 ---------- */
+      .side {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        width: 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 4;
+        /* --topbar-bottom 由 JS 依工具列實際高度設定（視窗窄時工具列會換成兩行） */
+        max-height: calc(100vh - var(--topbar-bottom, 88px) - 20px);
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 10px;
+        box-shadow: var(--shadow);
+        padding: 10px 12px;
+        font-size: 12.5px;
+        backdrop-filter: blur(6px);
+      }
+
+      .panel .muted {
+        color: var(--muted);
+      }
+
+      .info-title {
+        font-weight: 700;
+        font-size: 14px;
+        margin-bottom: 6px;
+      }
+
+      .panel dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 3px 10px;
+        margin: 0;
+      }
+
+      .panel dt {
+        color: var(--muted);
+      }
+
+      .panel dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .warn ul {
+        margin: 0;
+        padding-left: 16px;
+      }
+
+      .warn li + li {
+        margin-top: 4px;
+      }
+
+      .warn li.bad {
+        color: var(--bad);
+        font-weight: 600;
+      }
+
+      .warn li.note {
+        color: var(--note);
+      }
+
+      #mto summary {
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      #mto[open] {
+        overflow: auto;
+        max-height: 42vh;
+      }
+
+      #mto table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 6px;
+      }
+
+      #mto th,
+      #mto td {
+        text-align: left;
+        padding: 3px 4px;
+        border-bottom: 1px solid var(--panel-border);
+      }
+
+      #mto th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      #mto .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- 最小佔用空間 ---------- */
+      /* 打開時內容比畫面高：這一塊縮到放得下，內容改成捲動 */
+      #space[open] {
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      #space summary {
+        cursor: pointer;
+        font-weight: 700;
+      }
+
+      /* 滑鼠移到項目上：模型上標紅色尺寸，這一列也變紅 */
+      #space [data-dim] {
+        cursor: help;
+        border-radius: 4px;
+      }
+
+      #space [data-dim].hot {
+        background: rgba(208, 49, 45, 0.12);
+      }
+
+      #space dt.hot {
+        color: #b42318;
+      }
+
+      #space .big {
+        font-size: 15px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        margin: 6px 0 2px;
+      }
+
+      #space dl {
+        margin-top: 6px;
+      }
+
+      #space button {
+        font: inherit;
+        font-size: 12px;
+        margin-top: 8px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--panel-border);
+        background: var(--btn);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      /* ---------- 平面圖預覽 / 送到 AutoCAD ---------- */
+      .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        background: rgba(20, 24, 30, 0.45);
+        display: grid;
+        place-items: center;
+        padding: 16px;
+      }
+
+      .modal[hidden] {
+        display: none;
+      }
+
+      .modal-box {
+        width: min(1100px, 100%);
+        height: min(780px, 100%);
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        color: var(--text);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .modal-head,
+      .modal-foot {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        font-size: 13px;
+      }
+
+      .modal-head .muted,
+      .modal-foot .muted {
+        color: var(--muted);
+      }
+
+      .modal-svg {
+        flex: 1;
+        min-height: 0;
+        background: #fff;
+        border-top: 1px solid var(--panel-border);
+        border-bottom: 1px solid var(--panel-border);
+      }
+
+      .modal-svg svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .modal-foot #cadMsg {
+        flex: 1;
+      }
+
+      .modal-foot #cadMsg.ok {
+        color: #1a7f37;
+        font-weight: 600;
+      }
+
+      .modal-foot #cadMsg.bad {
+        color: var(--bad);
+        font-weight: 600;
+      }
+
+      .modal-foot button {
+        font: inherit;
+        padding: 6px 14px;
+        border-radius: 7px;
+        border: 1px solid var(--panel-border);
+        background: var(--btn);
+        color: var(--text);
+        cursor: pointer;
+      }
+
+      .modal-foot button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+
+      /* ---------- 量測 ---------- */
+      .seg button.active[data-tool='measure'] {
+        background: #e8590c;
+        color: #fff;
+      }
+
+      body.measuring #viewport canvas {
+        cursor: crosshair;
+      }
+
+      .tag.measure {
+        border-left: none;
+        background: #e8590c;
+        color: #fff;
+        text-align: center;
+        line-height: 1.35;
+      }
+
+      .tag.measure small {
+        display: block;
+        font-weight: 500;
+        font-size: 10px;
+        opacity: 0.9;
+      }
+
+      .tag.dim {
+        border-left: none;
+        background: rgba(31, 111, 235, 0.92);
+        color: #fff;
+      }
+
+      .tag.dimhot {
+        border-left: none;
+        background: #d0312d;
+        color: #fff;
+        font-weight: 700;
+        margin-top: -26px; /* 數字放在尺寸線上方，不蓋住短的尺寸線 */
+      }
+      /* ---------- 彎頭支撐離基礎太近的警告 ---------- */
+      .tag.gapbad {
+        border-left: none;
+        background: #d0312d;
+        color: #fff;
+      }
+
+      #space dd.bad {
+        color: var(--bad);
+        font-weight: 700;
+      }
+
+      .gap-alert {
+        position: fixed;
+        top: 76px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 15;
+        width: min(560px, calc(100vw - 32px));
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: #fff1f0;
+        color: #5c1210;
+        border: 2px solid #d0312d;
+        box-shadow: 0 8px 28px rgba(160, 20, 20, 0.28);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .gap-alert[hidden] {
+        display: none;
+      }
+
+      .gap-alert .gap-icon {
+        flex: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #d0312d;
+        color: #fff;
+        font-weight: 800;
+        display: grid;
+        place-items: center;
+      }
+
+      .gap-alert #gapAlertText {
+        flex: 1;
+      }
+
+      .gap-alert .gap-btns {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .gap-alert button {
+        font: inherit;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid #d0312d;
+        background: #fff;
+        color: #a3201c;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .gap-alert button#gapAlertFix {
+        background: #d0312d;
+        color: #fff;
+      }
+
+      .snap {
+        width: 12px;
+        height: 12px;
+        border: 2px solid #e8590c;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.6);
+      }
+
+      .snap.free {
+        border-radius: 2px;
+        transform: rotate(45deg);
+      }
+
+      .hint {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        font-size: 11px;
+        color: var(--muted);
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 6px;
+        padding: 4px 8px;
+        z-index: 3;
+      }
+
+      @media (max-width: 760px) {
+        .topbar {
+          left: 8px;
+          right: 8px;
+          top: 8px;
+        }
+
+        .brand .sub,
+        .group .label,
+        .hint {
+          display: none;
+        }
+
+        #gui {
+          top: auto;
+          bottom: 8px;
+          right: 8px;
+          max-height: 45vh;
+        }
+
+        #gui .lil-gui.root {
+          --width: min(300px, calc(100vw - 16px));
+        }
+
+        .side {
+          left: 8px;
+          bottom: auto;
+          top: 128px;
+          width: min(260px, calc(100vw - 16px));
+          max-height: calc(100vh - 140px);
+        }
+
+        #mto {
+          display: none;
+        }
+      }
